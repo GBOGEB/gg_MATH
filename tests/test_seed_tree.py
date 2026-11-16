@@ -121,8 +121,41 @@ def test_use_case_reference_and_findings():
     assert all(v["m2"] >= v["m3"] >= v["unlimited"] - 1e-9 for v in results.values())
     assert dist["m2"]["nominal"] == 108.0 and dist["unlimited"]["nominal"] == 81.0
     crn = payload["common_random_numbers"]
-    assert crn["paired_mean"] == crn["unpaired_mean"]
+    # Independent draws (review r4558054141): the unpaired mean estimates the
+    # same difference from a separate sample, so it is not identically equal.
+    assert crn["paired_mean"] != crn["unpaired_mean"]
+    assert abs(crn["paired_mean"] - crn["unpaired_mean"]) < 2.0
     assert crn["variance_ratio_unpaired_over_paired"] > 5
+
+
+SMALL = {"epoch": 3, "set": 2, "replicate": 5, "duplicate": 2}
+
+
+def test_unpaired_comparison_uses_an_independent_sample():
+    # r4558054141: a cyclic shift of the same results reuses every m3 draw once
+    # and forces unpaired_mean == paired_mean. The unpaired design must come
+    # from its own, replayable seed-tree sample that shares no stream with the run.
+    payload, _ = use.manifest(sizes=SMALL)
+    crn = payload["common_random_numbers"]
+    assert crn["unpaired_mean"] != crn["paired_mean"]
+    independent = crn["independent_sample_seed_tree"]
+    shape = tuple(SMALL.values())
+    assert independent["root_seed"] != payload["seed_tree"]["root_seed"]
+    assert replay(independent, nodes_for_grid(*shape))["ok"]
+    other = SeedTree(independent["root_seed"])
+    run_prints = {TREE.fingerprint(*n) for n in nodes_for_grid(*shape)}
+    assert run_prints.isdisjoint(other.fingerprint(*n) for n in nodes_for_grid(*shape))
+
+
+def test_named_sizes_are_read_in_canonical_axis_order():
+    # r4558054153: the same named sizes in another insertion order must not
+    # relabel the axes (or be silently accepted with a mislabelled summary).
+    canonical, _ = use.manifest(sizes=SMALL)
+    reordered, _ = use.manifest(sizes={k: SMALL[k] for k in ("set", "duplicate", "epoch", "replicate")})
+    assert reordered == canonical
+    assert [f["epoch"] for f in canonical["fold_check"]["m2"]] == [0, 1, 2]
+    assert _raises(use.manifest, use.ROOT_SEED, {"epoch": 2, "set": 2, "replicate": 2})
+    assert _raises(use.manifest, use.ROOT_SEED, {**SMALL, "batch": 2})
 
 
 if __name__ == "__main__":

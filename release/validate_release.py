@@ -177,14 +177,38 @@ def validate_checksums(site: Path) -> list[str]:
     return errors
 
 
+def load_json_object(path: Path, label: str, errors: list[str]) -> dict | None:
+    """Parse a JSON object, recording unreadable/invalid/non-object input in errors."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError) as exc:
+        errors.append(f"{label}: invalid JSON: {exc}")
+        return None
+    if not isinstance(payload, dict):
+        errors.append(f"{label}: invalid JSON: expected object")
+        return None
+    return payload
+
+
 def validate_machine_views(site: Path, source_sha: str) -> list[str]:
     errors: list[str] = []
+    payloads = {}
     for rel in ("status/status.json", "receipts/index.json", "qa/qa.json"):
-        payload = json.loads((site / rel).read_text(encoding="utf-8"))
+        payload = load_json_object(site / rel, rel, errors)
+        if payload is None:
+            continue
+        payloads[rel] = payload
         if payload.get("source_sha") != source_sha:
             errors.append(f"{rel} source_sha mismatch")
-    registry = json.loads((site / "receipts/index.json").read_text(encoding="utf-8"))
-    for item in registry.get("receipts", []):
+    registry = payloads.get("receipts/index.json", {})
+    receipts = registry.get("receipts", [])
+    if not isinstance(receipts, list):
+        errors.append("receipts/index.json receipts must be a list")
+        receipts = []
+    for item in receipts:
+        if not isinstance(item, dict):
+            errors.append("receipts/index.json malformed receipt entry")
+            continue
         if item.get("source_sha") != source_sha and item.get("source_binding") == "RELEASE_MANIFEST_WRAPPER":
             errors.append(f"receipt registry wrapper binding mismatch: {item.get('path')}")
     return errors
@@ -193,7 +217,9 @@ def validate_machine_views(site: Path, source_sha: str) -> list[str]:
 def validate_receipts(site: Path) -> list[str]:
     errors: list[str] = []
     for path in sorted((site / "receipts/files").rglob("*.json")):
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = load_json_object(path, path.relative_to(site).as_posix(), errors)
+        if payload is None:
+            continue
         text = json.dumps(payload, sort_keys=True)
         if "LOCAL_UNBOUND" in text:
             errors.append(f"unbound receipt published: {path.relative_to(site)}")
@@ -209,7 +235,9 @@ def validate_receipts(site: Path) -> list[str]:
 def validate_admission(site: Path, source_sha: str, allow_local_unadmitted: bool = False) -> list[str]:
     """R1/R2/R3/R0: admitted gate state and a release identity bound to the SHA."""
     errors: list[str] = []
-    manifest = json.loads((site / "release-manifest.json").read_text(encoding="utf-8"))
+    manifest = load_json_object(site / "release-manifest.json", "release-manifest.json", errors)
+    if manifest is None:
+        return errors
     admission = manifest.get("admission")
     if admission != "ADMITTED" and not (allow_local_unadmitted and admission == "LOCAL_UNADMITTED"):
         errors.append(f"release-manifest admission is {admission!r}, not ADMITTED")
@@ -222,8 +250,8 @@ def validate_admission(site: Path, source_sha: str, allow_local_unadmitted: bool
             errors.append("runtime census is not PASS")
         if (manifest.get("mission_proofs") or {}).get("status") != "PASS":
             errors.append("mission-proof census is not PASS")
-    proofs = json.loads((site / "status/mission-proofs.json").read_text(encoding="utf-8"))
-    if proofs.get("source_sha") != source_sha:
+    proofs = load_json_object(site / "status/mission-proofs.json", "status/mission-proofs.json", errors)
+    if proofs is not None and proofs.get("source_sha") != source_sha:
         errors.append("status/mission-proofs.json source_sha mismatch")
     version = str(manifest.get("release_version", ""))
     canonical = str(manifest.get("canonical_version", ""))
@@ -231,8 +259,15 @@ def validate_admission(site: Path, source_sha: str, allow_local_unadmitted: bool
     if manifest.get("release_mode") == "release":
         if version != canonical or tag != f"v{canonical}" or "+" in version:
             errors.append(f"release identity {version!r}/{tag!r} is not v<release/VERSION>")
-        if not manifest.get("license_file"):
+        license_name = manifest.get("license_file")
+        if not license_name:
             errors.append("release without a licence file")
+        else:
+            try:
+                if not safe_site_path(site, str(license_name)).is_file():
+                    errors.append(f"release site does not carry the licence file {license_name}")
+            except ValueError as exc:
+                errors.append(f"invalid licence file path {license_name!r}: {exc}")
         if not manifest.get("changelog_section"):
             errors.append("release without a CHANGELOG.md section")
     else:

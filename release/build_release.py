@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import html
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -18,6 +19,7 @@ from release_identity import changelog_has_section, license_file, read_canonical
 
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_REPOSITORY = "GBOGEB/gg_MATH"
 ADMITTED = "ADMITTED"
 LOCAL_UNADMITTED = "LOCAL_UNADMITTED"
 
@@ -74,6 +76,11 @@ iframe { width: 100%; min-height: 900px; border: 1px solid #8886; background: wh
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def default_repository() -> str:
+    """owner/name of the repository being built (GITHUB_REPOSITORY in CI)."""
+    return os.environ.get("GITHUB_REPOSITORY") or DEFAULT_REPOSITORY
 
 
 def ensure_required(root: Path) -> dict[str, Path]:
@@ -196,7 +203,7 @@ def load_methods(root: Path) -> tuple[dict, dict]:
     return graph, cards
 
 
-def reference_library(root: Path, cards: dict, source_sha: str) -> str:
+def reference_library(root: Path, cards: dict, source_sha: str, repository: str = DEFAULT_REPOSITORY) -> str:
     """Render public references alongside their bounded implementation claims."""
     library = yaml.safe_load((root / "research/MATH_METHOD_REFERENCES_v1.yaml").read_text(encoding="utf-8"))
     if library.get("schema") != "gg_math.method_references.v1" or library.get("authority_transfer") is not False or type(library.get("formal_credit_delta")) is not int or library["formal_credit_delta"] != 0:
@@ -216,7 +223,7 @@ def reference_library(root: Path, cards: dict, source_sha: str) -> str:
             rel = entry[field]
             if not isinstance(rel, str) or not rel.startswith(("kernels/", "tests/")) or any(part in {"", ".", ".."} for part in rel.split("/")):
                 raise ValueError("invalid reference implementation path")
-            href = f"https://github.com/GBOGEB/gg_MATH/blob/{source_sha}/{rel}"
+            href = f"https://github.com/{repository}/blob/{source_sha}/{rel}"
             links.append(f'<a href="{html.escape(href, quote=True)}">{html.escape(rel)}</a>')
         rows.append(
             f'<tr><td>{html.escape(", ".join(entry["methods"]))}</td>'
@@ -239,7 +246,9 @@ def authority_value(payload: dict, key: str):
 def workflow_inventory(root: Path) -> list[dict]:
     rows = []
     for path in sorted((root / ".github/workflows").glob("*.y*ml")):
-        payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            payload = {}
         rows.append({
             "name": payload.get("name", path.stem),
             "path": path.relative_to(root).as_posix(),
@@ -303,7 +312,9 @@ def build_site(
     release_tag: str = "",
     release_channel: str = "development",
     local_unadmitted: bool = False,
+    repository: str = "",
 ) -> dict:
+    repository = repository or default_repository()
     if len(source_sha) != 40 or any(c not in "0123456789abcdef" for c in source_sha.lower()):
         raise ValueError("source_sha must be exact 40-hex")
     artifacts = ensure_required(root)
@@ -361,6 +372,9 @@ def build_site(
     copy_required(mission_proofs, site / "status/mission-proofs.json")
     copy_required(root / "release/code-purple-w1/index.html", site / "code-purple-w1/index.html")
     copy_required(root / "release/code-purple-w1/provider-bridge.json", site / "code-purple-w1/provider-bridge.json")
+    if license_name is not None:
+        # The licence terms travel with every published copy (Pages and the site bundle).
+        copy_required(root / license_name, site / license_name)
 
     graph, cards = load_methods(root)
     copy_required(root / "research/MATH_METHOD_DEPENDENCY_GRAPH_v1.yaml", site / "assets/data/MATH_METHOD_DEPENDENCY_GRAPH_v1.yaml")
@@ -383,7 +397,7 @@ def build_site(
     receipt_index = receipt_rows(root, site, source_sha)
     receipts_registry = {
         "schema": "gg-math-receipt-registry/v1",
-        "repository": "GBOGEB/gg_MATH",
+        "repository": repository,
         "source_sha": source_sha,
         "release_version": release_version,
         "receipts": receipt_index,
@@ -429,7 +443,7 @@ def build_site(
 """
     (site / "methods").mkdir(parents=True, exist_ok=True)
     (site / "methods/index.html").write_text(render("Mathematical method navigator", methods_body, "../"), encoding="utf-8")
-    references = reference_library(root, cards, source_sha)
+    references = reference_library(root, cards, source_sha, repository)
     reference_body = '<p><a href="index.html">Method navigator</a> · <a href="../assets/data/MATH_METHOD_REFERENCES_v1.yaml">Reference data</a></p><p>References explain methods and assumptions. Source links identify implementations and challenges; a citation alone does not qualify an executable method or confer project threshold or release authority. Research deferrals remain in the method cards.</p>' + references
     (site / "methods/reference-library.html").write_text(render("Mathematical reference library", reference_body, "../"), encoding="utf-8")
 
@@ -567,7 +581,7 @@ def build_site(
     (site / "status/status.json").write_text(
         json.dumps({
             "schema": "gg-math-release-status/v1",
-            "repository": "GBOGEB/gg_MATH",
+            "repository": repository,
             "admission": admission,
             "admission_blockers": blockers,
             "source_sha": source_sha,
@@ -655,7 +669,7 @@ def build_site(
         "release_mode": release_mode,
         "release_tag": release_tag,
         "release_channel": release_channel,
-        "repository": "GBOGEB/gg_MATH",
+        "repository": repository,
         "source_sha": source_sha,
         "build_timestamp": build_timestamp,
         "workflow_run_url": run_url,

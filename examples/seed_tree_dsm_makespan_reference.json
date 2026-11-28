@@ -1,11 +1,27 @@
 {
   "common_random_numbers": {
     "difference": "m2 - m3",
+    "independent_sample_seed_tree": {
+      "axes": [
+        "epoch",
+        "set",
+        "replicate",
+        "duplicate"
+      ],
+      "bit_generator": "PCG64",
+      "derivation": "SeedSequence(entropy=root_seed, spawn_key=index)",
+      "distinct_fingerprints": true,
+      "fingerprints_sha256": "37e768286f75b1aa48311c3f44492256e310cd15c0ee44144aba0113d3958950",
+      "n_nodes": 2012,
+      "nodes_sha256": "5089272f9ffe1c73efd77f88de56a854fd2d7296ff8e75e315aafa8820432da9",
+      "root_seed": 18446744073729812729,
+      "schema": "gg-math-seed-tree/v1"
+    },
     "paired_mean": 29.173891,
     "paired_var": 10.706579,
-    "unpaired_mean": 29.173891,
-    "unpaired_var": 203.506651,
-    "variance_ratio_unpaired_over_paired": 19.007627
+    "unpaired_mean": 29.735059,
+    "unpaired_var": 198.866781,
+    "variance_ratio_unpaired_over_paired": 18.574261
   },
   "distribution": {
     "m2": {
@@ -172,7 +188,7 @@
     "root_seed": 20261113,
     "schema": "gg-math-seed-tree/v1"
   },
-  "sha256_state_digest": "7a1a3618f587859f9e8e5a45ea51a123c6154bf1a28982ca0433737cc671d68d",
+  "sha256_state_digest": "778eb9a2c7c77b72a53cd6dc024f1093cb7e494f58632a3a68591fa879ad0faa",
   "source": "examples/dw_spm_c1_c14_fixture.json",
   "variance_split": {
     "m2": [

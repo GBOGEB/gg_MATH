@@ -88,8 +88,11 @@ What the grid axes show:
    not duplicates.
 4. **Common random numbers (same draws for every worker count).** Each cell
    runs every worker count on the same durations, so the m2 − m3
-   difference is paired. Its mean is 29.2 either way. Its variance is 10.7
-   paired and 203.5 when m3 comes from an independent cell, a factor of 19.
+   difference is paired. The committed reference reports mean 29.173891 and
+   variance 10.706579 for the paired comparison. With m3 generated from a
+   separate seed-tree sample (root seed offset by 2**64), the unpaired mean
+   is 29.735059 and variance 198.866781. The variance ratio is 18.574261
+   (about 18.6); Monte Carlo sample means need not be exactly equal.
    Comparing designs on shared seeds needs far fewer cells for the same
    precision.
 

@@ -110,7 +110,7 @@ flowchart LR
 | Gate | Status | What would close it |
 |---|---|---|
 | First release 0.1.0 | **Not released**: no `v*` tag, no GitHub Release ([#109](https://github.com/GBOGEB/gg_MATH/issues/109)) | Governed `mode=release` run with a `RELEASE_DEPLOYED` readback |
-| Pages ownership | Pages is enabled, but `jekyll-gh-pages.yml` deploys the repo root on every push and would overwrite the governed release site | Owner picks the workflow that owns the Pages root |
+| Pages ownership | Decided 2026-12-24: the governed release build owns the Pages root. `jekyll-gh-pages.yml` only checks the build. The live site keeps the last Jekyll page until the first dispatch | Owner dispatches `mode=pages` |
 | Hardening wave H | Merged ([#130](https://github.com/GBOGEB/gg_MATH/pull/130)); path confinement merged ([#131](https://github.com/GBOGEB/gg_MATH/pull/131)). Zero open code-scanning alerts is **unverified** (inventory not readable by the integration) | Alert inventory read back as 0 |
 | Kernel backlog | Set similarity and plane geometry kernels merged in [#136](https://github.com/GBOGEB/gg_MATH/pull/136); matrix conditioning and graph–Matérn GP followed in [#155](https://github.com/GBOGEB/gg_MATH/pull/155) and [#157](https://github.com/GBOGEB/gg_MATH/pull/157) | Track new work in the live issues and pull-request queues |
 | Depth programme | Method library merged ([#134](https://github.com/GBOGEB/gg_MATH/pull/134)); follow-ups in [#110](https://github.com/GBOGEB/gg_MATH/issues/110), [#133](https://github.com/GBOGEB/gg_MATH/issues/133) | Review committed to `research/`, depth items filed |
@@ -150,7 +150,7 @@ python research/consolidation_lab.py      # local research pilot
 | [`release/`](release/) | Release gate, publisher and readback |
 | [`governance/`](governance/), [`tools/`](tools/), [`scripts/`](scripts/) | Branch hygiene and CI helpers |
 
-**Next actions** (match §6): owner decides Pages ownership → read back the code-scanning inventory → dispatch `mode=pages` rehearsal → dispatch `mode=release` for 0.1.0 → select the next live, dependency-ready kernel issue.
+**Next actions** (match §6): dispatch `mode=pages` rehearsal → read back the code-scanning inventory → dispatch `mode=release` for 0.1.0 → select the next live, dependency-ready kernel issue.
 
 ---
 

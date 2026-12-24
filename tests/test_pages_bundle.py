@@ -1,10 +1,9 @@
-"""Contract tests for the GitHub Pages source and its two publishers.
+"""Contract tests for the GitHub Pages source and its single publisher.
 
-The live site (https://gbogeb.github.io/gg_MATH/) is the github-pages Jekyll
-build of the repository root: README.md renders as the entry page and the
-title comes from the github-pages defaults (repository name + description).
-These tests pin the source that build consumes and the deploy-contract shape
-of both Pages workflows. They need only pytest and PyYAML.
+The governed release build owns https://gbogeb.github.io/gg_MATH/ (owner
+decision 2026-12-24, #109) and publishes only by owner dispatch. The Jekyll
+workflow still renders README.md as a build check and must never deploy.
+These tests pin both contracts. They need only pytest and PyYAML.
 """
 from __future__ import annotations
 
@@ -78,22 +77,38 @@ def test_readme_current_method_and_workflow_census_matches_source() -> None:
     assert f"| Workflow estate | {workflow_count} workflow files at this snapshot |" in text
 
 
-def test_jekyll_publisher_builds_once_and_promotes_by_digest() -> None:
+def test_jekyll_workflow_only_checks_the_build() -> None:
     payload = _load(JEKYLL)
     jobs = payload["jobs"]
-    assert set(jobs) == {"tests", "build", "deploy"}
-    build_steps = jobs["build"]["steps"]
-    script = "\n".join(step.get("run", "") for step in build_steps)
+    assert set(jobs) == {"tests", "build"}
+    script = "\n".join(step.get("run", "") for step in jobs["build"]["steps"])
     assert JEKYLL_IMAGE in script and "INPUT_SOURCE=./" in script
-    assert "jade.devops.artifact_manifest.v1" in script
-    assert any(step.get("env", {}).get("INPUT_TOKEN") == "${{ github.token }}" for step in build_steps)
-    deploy = jobs["deploy"]
-    assert deploy["uses"].startswith(HUB_DEPLOY)
-    assert deploy["needs"] == ["tests", "build"]
-    assert "pull_request" in deploy["if"] and "refs/heads/main" in deploy["if"]
-    assert deploy["with"]["environment"] == "production"
-    assert deploy["with"]["manifest-sha256"] == "${{ needs.build.outputs.manifest-sha256 }}"
-    assert "concurrency" not in payload
+    assert "test -s _site/index.html" in script
+    assert any(
+        step.get("env", {}).get("INPUT_TOKEN") == "${{ github.token }}"
+        for step in jobs["build"]["steps"]
+    )
+
+
+def test_release_workflow_is_the_only_pages_publisher() -> None:
+    publishers = {}
+    for path in sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")]):
+        payload = _load(path)
+        top = payload.get("permissions") or {}
+        for name, job in payload["jobs"].items():
+            perms = job.get("permissions", top) or {}
+            writes = perms == "write-all" or (
+                isinstance(perms, dict) and perms.get("pages") == "write"
+            )
+            uses = [job.get("uses", "")] + [
+                step.get("uses", "") for step in job.get("steps") or []
+            ]
+            deploys = any(
+                item.startswith((HUB_DEPLOY, "actions/deploy-pages@")) for item in uses
+            )
+            if writes or deploys:
+                publishers.setdefault(path.name, []).append(name)
+    assert publishers == {RELEASE.name: ["deploy-pages"]}
 
 
 def test_release_deploy_keeps_its_id_dependants_and_dispatch_gate() -> None:
@@ -112,7 +127,7 @@ def test_release_deploy_keeps_its_id_dependants_and_dispatch_gate() -> None:
     assert deploy["with"]["manifest-sha256"] == "${{ needs.release-gate.outputs.manifest_sha256 }}"
 
 
-def test_every_action_in_both_publishers_is_sha_pinned() -> None:
+def test_every_action_in_both_workflows_is_sha_pinned() -> None:
     for path in (JEKYLL, RELEASE):
         uses = _uses(_load(path))
         assert uses, path.name

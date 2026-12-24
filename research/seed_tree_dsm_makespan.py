@@ -44,7 +44,7 @@ if str(_ROOT) not in sys.path:  # allow ``python research/seed_tree_dsm_makespan
 
 from kernels import dsm_makespan as dm
 from kernels.dw_spm import state_digest
-from kernels.seed_tree import SeedTree, grid, nodes_for_grid
+from kernels.seed_tree import DEFAULT_AXES, SeedTree, grid, nodes_for_grid
 
 SCHEMA = "gg-math-seed-tree-dsm-makespan/v1"
 FIXTURE = _ROOT / "examples" / "dw_spm_c1_c14_fixture.json"
@@ -55,6 +55,12 @@ WORKERS = (2, 3)
 SYSTEMIC = (0.90, 1.00, 1.30)
 LANE = (0.85, 1.00, 1.50)
 QUANTILE = 0.80
+# The unpaired comparison takes the larger worker count's makespan from a
+# second, independent sample: the same grid on a seed tree whose root seed is
+# offset by 2**64, outside the 64-bit seeds a run uses, so the two samples
+# share no stream. Its per-cell value is stored under INDEPENDENT.
+INDEPENDENT_SEED_OFFSET = 1 << 64
+INDEPENDENT = f"m{max(WORKERS)}_independent"
 
 
 def triangular_inv(u: float, low: float, mode: float, high: float) -> float:
@@ -154,9 +160,9 @@ def summarise(results: Mapping, sizes: Sequence[int], nominal: Mapping[str, floa
 
     m_lo, m_hi = f"m{min(WORKERS)}", f"m{max(WORKERS)}"
     paired, unpaired = [], []
-    for (e, s, r, d), v in results.items():
+    for v in results.values():
         paired.append(v[m_lo] - v[m_hi])
-        unpaired.append(v[m_lo] - results[(e, s, (r + 1) % R, (d + 1) % D)][m_hi])
+        unpaired.append(v[m_lo] - v[INDEPENDENT])
     crn = {
         "difference": f"{m_lo} - {m_hi}",
         "paired_mean": _r(_mean(paired)), "paired_var": _r(_var(paired)),
@@ -169,11 +175,23 @@ def summarise(results: Mapping, sizes: Sequence[int], nominal: Mapping[str, floa
 
 def manifest(root_seed: int = ROOT_SEED, sizes: Mapping[str, int] = SIZES,
              fixture: Path = FIXTURE) -> tuple[dict, dict]:
-    """(digested manifest, raw per-cell results)."""
+    """(digested manifest, raw per-cell results).
+
+    ``sizes`` names every axis of ``DEFAULT_AXES`` exactly once; it is read in
+    that canonical order whatever the mapping's insertion order. Each cell's
+    results also carry ``INDEPENDENT``, the larger worker count's makespan on
+    the independent sample used by the unpaired comparison.
+    """
+    if set(sizes) != set(DEFAULT_AXES):
+        raise ValueError(f"sizes must name exactly the axes {list(DEFAULT_AXES)}, got {list(sizes)}")
     lanes = json.loads(fixture.read_text(encoding="utf-8"))["lanes"]
-    tree = SeedTree(root_seed, tuple(sizes))
-    shape = tuple(sizes.values())
+    tree = SeedTree(root_seed, DEFAULT_AXES)
+    shape = tuple(sizes[axis] for axis in DEFAULT_AXES)
     results = simulate(tree, lanes, shape)
+    independent_tree = SeedTree(root_seed + INDEPENDENT_SEED_OFFSET, DEFAULT_AXES)
+    for cell, v in results.items():
+        durations = cell_durations(independent_tree, cell, lanes)
+        v[INDEPENDENT] = dm.list_schedule(durations, max(WORKERS))["makespan"]
     nominal = cell_makespans(lanes)
     try:
         source = fixture.resolve().relative_to(_ROOT).as_posix()
@@ -187,11 +205,13 @@ def manifest(root_seed: int = ROOT_SEED, sizes: Mapping[str, int] = SIZES,
                   "lane_node": "(epoch, set, replicate, duplicate)",
                   "workers": list(WORKERS), "schedule": "greedy list schedule, bottom level first",
                   "quantile": "nearest rank"},
-        "grid": dict(sizes),
+        "grid": {axis: sizes[axis] for axis in DEFAULT_AXES},
         "n_cells": len(results),
         "seed_tree": tree.receipt(nodes_for_grid(*shape)),
         **summarise(results, shape, nominal),
     }
+    payload["common_random_numbers"]["independent_sample_seed_tree"] = (
+        independent_tree.receipt(nodes_for_grid(*shape)))
     payload["sha256_state_digest"] = state_digest(payload)
     return payload, results
 
@@ -236,10 +256,8 @@ def write_html(payload: Mapping, results: Mapping, path: Path) -> None:
     fig.add_hline(y=1 - QUANTILE, line={"color": "#888", "dash": "dot"}, row=2, col=1)
 
     m_lo, m_hi = f"m{min(WORKERS)}", f"m{max(WORKERS)}"
-    R, D = payload["grid"]["replicate"], payload["grid"]["duplicate"]
     paired = [v[m_lo] - v[m_hi] for v in results.values()]
-    unpaired = [v[m_lo] - results[(e, s, (r + 1) % R, (d + 1) % D)][m_hi]
-                for (e, s, r, d), v in results.items()]
+    unpaired = [v[m_lo] - v[INDEPENDENT] for v in results.values()]
     for name, ys, color in (("same draws (common random numbers)", paired, "#2a6fdb"),
                             ("independent draws", unpaired, "#aaaaaa")):
         fig.add_trace(go.Box(y=ys, name=name, marker_color=color, boxpoints=False, showlegend=False),

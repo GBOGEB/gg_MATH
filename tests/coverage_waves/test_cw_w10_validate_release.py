@@ -173,6 +173,8 @@ def test_mission_proofs_binding(tmp_path):
 def test_release_mode_identity(tmp_path):
     ok = build_site(tmp_path / "ok", release_mode="release", release_version="1.0.0", release_tag="v1.0.0",
                     license_file="LICENSE", changelog_section="- x")
+    assert any("LICENSE" in e for e in vr.validate_admission(ok, SHA))
+    (ok / "LICENSE").write_text("Apache-2.0\n", encoding="utf-8")
     assert vr.validate_admission(ok, SHA) == []
     bad = build_site(tmp_path / "bad", release_mode="release", release_version="1.0.0+b", release_tag="1.0.0")
     errors = vr.validate_admission(bad, SHA)

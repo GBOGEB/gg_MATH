@@ -46,3 +46,12 @@ def test_unknown_policy_and_thresholds_rejected():
         select_effective_rank([2, 1], policy="unknown")
     with pytest.raises(ValueError):
         select_effective_rank([2, 1], variance_fraction=1.1)
+
+
+def test_retained_variance_counts_only_the_selected_components():
+    vals = [2.0, 0.8, 0.7, 0.5]
+    kaiser = select_effective_rank(vals, policy="kaiser", standardized_correlation=True)
+    assert kaiser["retained_variance_fraction"] == pytest.approx(0.5)
+    three = select_effective_rank(vals, policy="variance", variance_fraction=.8)
+    assert three["rank"] == 3
+    assert three["retained_variance_fraction"] == pytest.approx(3.5 / 4)

@@ -239,3 +239,6 @@ excluded:
   - workflow: g3p-convergence-math.yml
     target: tests/qa_convergence_html.py
     reason: BROWSER_RUNTIME -- needs Playwright/Chromium, outside the canonical runtime; deployed-site browser QA runs in release/readback_pages.py.
+  - workflow: coverage-negative-proof.yml
+    target: release/coverage_proof.py
+    reason: SEPARATE_GATE -- needs this SHA's coverage report as input and reruns tests on faulted copies; it is its own H10 gate.

@@ -110,6 +110,11 @@ def wait_for_manifest(base: str, query: str, expected: bytes, wait_seconds: floa
         time.sleep(interval)
 
 
+def is_favicon(url: str) -> bool:
+    """Browsers request /favicon.ico unasked for pages without an icon link."""
+    return url.rstrip("/").endswith("/favicon.ico")
+
+
 def browser_qa(base: str, query: str, out_dir: Path) -> tuple[list[dict], list[str]]:
     from playwright.sync_api import sync_playwright
 
@@ -127,7 +132,12 @@ def browser_qa(base: str, query: str, out_dir: Path) -> tuple[list[dict], list[s
                     console: list[str] = []
                     page_errors: list[str] = []
                     failed: list[str] = []
-                    page.on("console", lambda msg, sink=console: sink.append(msg.text) if msg.type == "error" else None)
+                    page.on(
+                        "console",
+                        lambda msg, sink=console: sink.append(msg.text)
+                        if msg.type == "error" and not is_favicon((msg.location or {}).get("url", ""))
+                        else None,
+                    )
                     page.on("pageerror", lambda exc, sink=page_errors: sink.append(str(exc)))
                     page.on("requestfailed", lambda req, sink=failed: sink.append(f"FAILED {req.url}"))
                     page.on(
@@ -140,7 +150,7 @@ def browser_qa(base: str, query: str, out_dir: Path) -> tuple[list[dict], list[s
                     overflow = bool(page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1"))
                     name = (rel.rstrip("/").replace("/", "__") or "home") + f"--{viewport_name}.png"
                     page.screenshot(path=str(shots / name), full_page=False)
-                    failed = [item for item in failed if not item.rstrip("/").endswith("favicon.ico")]
+                    failed = [item for item in failed if not is_favicon(item)]
                     row = {
                         "path": rel or "/",
                         "viewport": viewport_name,

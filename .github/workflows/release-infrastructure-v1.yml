@@ -263,12 +263,68 @@ jobs:
           PYTHONUTF8: '0'
         run: python -m pytest -q
 
+  # The deployed readback runs too late to stop a broken page: check the built site first.
+  built-site-qa:
+    name: Built site QA before deployment (digests, routes, three viewports)
+    needs: release-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SOURCE_SHA: ${{ needs.release-gate.outputs.source_sha }}
+      RELEASE_VERSION: ${{ needs.release-gate.outputs.release_version }}
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up canonical Python (.python-version)
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version-file: .python-version
+
+      - name: Download admitted build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: gg-math-release-v1-${{ needs.release-gate.outputs.source_sha }}
+          path: evidence
+
+      - name: Install browser QA runtime
+        run: |
+          python -m pip install 'playwright==1.56.0'
+          python -m playwright install --with-deps chromium
+
+      - name: Serve the build locally and check it
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m http.server 8000 --bind 127.0.0.1 --directory evidence/site 2> server.log &
+          server=$!
+          trap 'kill "$server"' EXIT
+          python release/readback_pages.py \
+            --base-url http://127.0.0.1:8000/ \
+            --site-dir evidence/site \
+            --source-sha "$SOURCE_SHA" \
+            --release-version "$RELEASE_VERSION" \
+            --wait-seconds 30 --interval 1 \
+            --browser \
+            --out-dir built-site-qa
+
+      - name: Upload built site receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gg-math-built-site-qa-${{ needs.release-gate.outputs.source_sha }}
+          path: built-site-qa/
+          if-no-files-found: warn
+
   # Promotes exactly the bundle release-gate hashed: admission (production only from
   # main), manifest + per-file digest check, Pages deploy serialized per environment,
   # served-file readback and a receipt (deploy contract DP1..DP10). Exposes page-url.
   deploy-pages:
     name: Deploy admitted Pages site
-    needs: [release-gate, windows-portability]
+    needs: [release-gate, windows-portability, built-site-qa]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.release-gate.outputs.publish_pages == 'true'
     concurrency:
       group: gg-math-pages-publication
@@ -336,6 +392,33 @@ jobs:
           name: gg-math-pages-readback-${{ needs.release-gate.outputs.source_sha }}
           path: readback/
           if-no-files-found: error
+
+  # Records the hosted result as its own run on this commit (JADE H11). A push run of
+  # this workflow is green without deploying, so this workflow cannot be that evidence.
+  request-hosted-qa:
+    name: Start hosted artifact QA for this commit
+    needs: [release-gate, pages-readback]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Start it unless main has moved on
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.release-gate.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$tip" != "$SOURCE_SHA" ]; then
+            echo "::warning::main moved to $tip; hosted QA for $SOURCE_SHA not started. Deploy the new head instead."
+            exit 0
+          fi
+          gh workflow run hosted-artifact-qa.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f release_run_id="$GITHUB_RUN_ID"
 
   github-release:
     name: Tag exact SHA, publish and read back GitHub Release

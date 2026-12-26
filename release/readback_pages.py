@@ -9,7 +9,7 @@ The admitted ``site/`` directory (the exact Pages artifact) is the oracle:
    the admitted ``index.html``;
 4. resolve every local ``href``/``src`` in every deployed HTML page;
 5. with ``--browser``: load every route and Plotly product in headless
-   Chromium (desktop and mobile), failing on page errors, console errors,
+   Chromium (desktop, laptop and mobile), failing on page errors, console errors,
    failed requests or a Plotly product that renders no graph.
 
 Every fetch carries a ``?readback=<sha12>`` query so no CDN entry cached
@@ -41,7 +41,11 @@ ROUTES = (
 )
 # Products that must render at least one Plotly graph in a real browser.
 PLOTLY_PRODUCTS = ("research/consolidation/dashboard.html",)
-VIEWPORTS = {"desktop": {"width": 1366, "height": 900}, "mobile": {"width": 390, "height": 844}}
+VIEWPORTS = {
+    "desktop": {"width": 1440, "height": 1000},
+    "laptop": {"width": 1280, "height": 800},
+    "mobile": {"width": 390, "height": 844},
+}
 SCHEMA = "gg-math-pages-readback/v1"
 USER_AGENT = "gg-math-release-readback/1"
 

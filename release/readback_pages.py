@@ -9,8 +9,9 @@ The admitted ``site/`` directory (the exact Pages artifact) is the oracle:
    the admitted ``index.html``;
 4. resolve every local ``href``/``src`` in every deployed HTML page;
 5. with ``--browser``: load every route and Plotly product in headless
-   Chromium (desktop and mobile), failing on page errors, console errors,
-   failed requests or a Plotly product that renders no graph.
+   Chromium (desktop, tablet and mobile), failing on page errors, console
+   errors, failed requests, a page wider than the screen or a Plotly
+   product that renders no graph.
 
 Every fetch carries a ``?readback=<sha12>`` query so no CDN entry cached
 before this deployment can answer.
@@ -41,7 +42,8 @@ ROUTES = (
 )
 # Products that must render at least one Plotly graph in a real browser.
 PLOTLY_PRODUCTS = ("research/consolidation/dashboard.html",)
-VIEWPORTS = {"desktop": {"width": 1366, "height": 900}, "mobile": {"width": 390, "height": 844}}
+VIEWPORTS = {"desktop": {"width": 1366, "height": 900}, "tablet": {"width": 768, "height": 1024},
+             "mobile": {"width": 390, "height": 844}}
 SCHEMA = "gg-math-pages-readback/v1"
 USER_AGENT = "gg-math-release-readback/1"
 
@@ -106,6 +108,12 @@ def wait_for_manifest(base: str, query: str, expected: bytes, wait_seconds: floa
         time.sleep(interval)
 
 
+def console_defect(message) -> bool:
+    """A console error, except the browser's own automatic favicon.ico request (also excluded from failed requests)."""
+    url = (message.location or {}).get("url", "")
+    return message.type == "error" and not urlsplit(url).path.endswith("/favicon.ico")
+
+
 def browser_qa(base: str, query: str, out_dir: Path) -> tuple[list[dict], list[str]]:
     from playwright.sync_api import sync_playwright
 
@@ -123,7 +131,7 @@ def browser_qa(base: str, query: str, out_dir: Path) -> tuple[list[dict], list[s
                     console: list[str] = []
                     page_errors: list[str] = []
                     failed: list[str] = []
-                    page.on("console", lambda msg, sink=console: sink.append(msg.text) if msg.type == "error" else None)
+                    page.on("console", lambda msg, sink=console: sink.append(msg.text) if console_defect(msg) else None)
                     page.on("pageerror", lambda exc, sink=page_errors: sink.append(str(exc)))
                     page.on("requestfailed", lambda req, sink=failed: sink.append(f"FAILED {req.url}"))
                     page.on(
@@ -159,6 +167,8 @@ def browser_qa(base: str, query: str, out_dir: Path) -> tuple[list[dict], list[s
                         problems.append(f"{len(failed)} failed requests")
                     if rel in PLOTLY_PRODUCTS and plots == 0:
                         problems.append("no Plotly graph rendered")
+                    if overflow:
+                        problems.append("page wider than the screen")
                     row["status"] = "FAIL" if problems else "PASS"
                     if problems:
                         errors.append(f"browser {viewport_name} {rel or '/'}: " + ", ".join(problems))

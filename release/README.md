@@ -16,6 +16,7 @@ Release scope for `0.1.0`: **source point release + hosted evidence site** (READ
 | R3 Mission proofs | `MISSION_PROOFS_v1.yaml` + `mission_proofs.py` (executes proofs; accounts for every workflow entrypoint) |
 | R4 Visual artifacts | consolidation dashboard, LM-10 W3 receipt, Grandmission I-B compendium regenerated in the gate |
 | R5 Pages | `build_release.py`, `validate_release.py`, `readback_pages.py --browser` against the deployed URL |
+| R5a Bundle | `bundle_browser_qa.py` on every pull request and push: the hashed Pages bundle is verified, served on loopback and opened in Chromium (desktop, tablet, mobile). Not a check of the live site |
 | R6 Provenance | `release-manifest.json` + `SHA256SUMS` bind every file, the runtime and the proof census to the SHA |
 | R7 Governance | `authority_transfer: false`, `formal_credit_delta: 0` enforced on every published receipt |
 | R8 Release | `package_release.py` + annotated tag at the exact SHA + `gh release create --verify-tag` |

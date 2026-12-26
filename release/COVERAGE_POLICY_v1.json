@@ -1,0 +1,108 @@
+{
+ "schema": "gg-math-coverage-policy/v1",
+ "note": "H10 floor for gg_MATH, matching the 90/80 hub pilot. Changing a floor is an owner decision.",
+ "floors": {
+  "statements": 90,
+  "branches": 80
+ },
+ "minimum_statements": 7500,
+ "scopes": [
+  "kernels",
+  "mission",
+  "release",
+  "research"
+ ],
+ "mutants": [
+  {
+   "id": "matern-factor",
+   "file": "kernels/graph_gp.py",
+   "find": "z = math.sqrt(5) * distances",
+   "replace": "z = math.sqrt(3) * distances",
+   "tests": [
+    "tests/test_graph_gp.py"
+   ]
+  },
+  {
+   "id": "gp-noise-dropped",
+   "file": "kernels/graph_gp.py",
+   "find": "predictive = covariance + noise * np.eye(len(test))",
+   "replace": "predictive = covariance + 0 * np.eye(len(test))",
+   "tests": [
+    "tests/test_graph_gp.py"
+   ]
+  },
+  {
+   "id": "graham-bound",
+   "file": "kernels/dsm_makespan.py",
+   "find": "graham = upper / (2.0 - 1.0 / m)",
+   "replace": "graham = upper / (1.0 - 0.0 / m)",
+   "tests": [
+    "tests/test_dsm_makespan.py"
+   ]
+  },
+  {
+   "id": "barrier-floor",
+   "file": "kernels/dsm_makespan.py",
+   "find": "floors.append(max(costs[0], sum(costs) / m))",
+   "replace": "floors.append(min(costs[0], sum(costs) / m))",
+   "tests": [
+    "tests/test_dsm_makespan.py"
+   ]
+  },
+  {
+   "id": "containment-denominator",
+   "file": "kernels/set_similarity.py",
+   "find": "return len(a & b) / len(a) if a else 0.0",
+   "replace": "return len(a & b) / len(b) if a else 0.0",
+   "tests": [
+    "tests/test_set_similarity.py"
+   ]
+  },
+  {
+   "id": "lsh-s-curve",
+   "file": "kernels/set_similarity.py",
+   "find": "return 1.0 - (1.0 - similarity ** rows) ** bands",
+   "replace": "return 1.0 - (1.0 - similarity ** bands) ** rows",
+   "tests": [
+    "tests/test_set_similarity.py"
+   ]
+  },
+  {
+   "id": "ruiz-row-scale",
+   "file": "kernels/matrix_conditioning.py",
+   "find": "rs[rn > 0] = 1 / np.sqrt(rn[rn > 0])",
+   "replace": "rs[rn > 0] = 1 / rn[rn > 0]",
+   "tests": [
+    "tests/test_matrix_conditioning.py"
+   ]
+  },
+  {
+   "id": "rank-cutoff",
+   "file": "kernels/matrix_conditioning.py",
+   "find": "rank = int(np.count_nonzero(singular > cutoff * singular[0]))",
+   "replace": "rank = int(np.count_nonzero(singular >= 0 * singular[0]))",
+   "tests": [
+    "tests/test_matrix_conditioning.py"
+   ]
+  },
+  {
+   "id": "confidence-level",
+   "file": "kernels/uncertainty.py",
+   "find": "inv_cdf((1+_level(level))/2)",
+   "replace": "inv_cdf(_level(level))",
+   "tests": [
+    "tests/test_w260_uncertainty.py",
+    "tests/test_wilson_score_reference.py"
+   ]
+  },
+  {
+   "id": "variance-retained",
+   "file": "kernels/pca_effective_rank.py",
+   "find": "\"retained_variance_fraction\": sum(values[:rank]) / total",
+   "replace": "\"retained_variance_fraction\": sum(values[:rank + 1]) / total",
+   "tests": [
+    "tests/test_c14_effective_rank.py"
+   ]
+  }
+ ]
+}

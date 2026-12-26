@@ -13,6 +13,10 @@ under the Apache License 2.0 (`LICENSE`).
 
 ### Mathematical provider
 
+- Coverage and negative-control proof (`release/coverage_proof.py`): enforces 90%
+  statement and 80% branch coverage, and requires the tests to catch ten declared
+  faults in the kernels (JADE gate H10).
+
 - Graph × Matérn Gaussian-process reference (`kernels/graph_gp.py`): fixed-model
   PSD kernel construction, explicit noisy/latent holdout posteriors and
   Gaussian diagnostic scores, with analytic, SciPy and seeded synthetic

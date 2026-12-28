@@ -31,6 +31,8 @@ The workflow (`.github/workflows/release-infrastructure-v1.yml`) runs in three m
 
 `release` refuses unless the requested version repeats `release/VERSION`, the run is on `main`, the tag does not exist and is newer than every `v*` tag, `CHANGELOG.md` has a `## [<VERSION>]` section and a licence file exists. The tag is created by the workflow after the Pages readback passes, so a failed QA leaves no tag. Pushing a `v*` tag by hand publishes nothing.
 
+After a successful `pages` or `release` readback, the workflow starts `hosted-artifact-qa.yml` for the same commit. That run is the JADE H11 evidence: it exists only for commits that were deployed. If `main` has moved on, it is not started; deploy the new head instead.
+
 A point release is **deployed** only when `release-readback.json` (attached to the GitHub Release) says `RELEASE_DEPLOYED`.
 
 ## Owner prerequisites (once)

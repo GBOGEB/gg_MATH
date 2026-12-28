@@ -16,6 +16,9 @@ under the Apache License 2.0 (`LICENSE`).
 - Coverage and negative-control proof (`release/coverage_proof.py`): enforces 90%
   statement and 80% branch coverage, and requires the tests to catch ten declared
   faults in the kernels (JADE gate H10).
+- Hosted artifact QA (`hosted-artifact-qa.yml`): after a Pages deployment, compares
+  every live file with this commit's build and loads each page at three screen sizes
+  (JADE gate H11). The built site now gets the same checks before it is deployed.
 
 - Graph × Matérn Gaussian-process reference (`kernels/graph_gp.py`): fixed-model
   PSD kernel construction, explicit noisy/latent holdout posteriors and

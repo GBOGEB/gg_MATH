@@ -242,3 +242,6 @@ excluded:
   - workflow: coverage-negative-proof.yml
     target: release/coverage_proof.py
     reason: SEPARATE_GATE -- needs this SHA's coverage report as input and reruns tests on faulted copies; it is its own H10 gate.
+  - workflow: hosted-artifact-qa.yml
+    target: release/hosted_binding.py
+    reason: SEPARATE_GATE -- checks the live site after a deployment, so it cannot run inside the gate that precedes it; it is its own H11 gate.

@@ -39,8 +39,8 @@ SHA = "a" * 40
 # --- readback_pages.browser_qa with a stub Playwright ---------------------------------
 
 class _Msg:
-    def __init__(self, kind, text):
-        self.type, self.text = kind, text
+    def __init__(self, kind, text, url="https://pages.invalid/gg/app.js"):
+        self.type, self.text, self.location = kind, text, {"url": url}
 
 
 class _Req:
@@ -84,6 +84,7 @@ class _Page:
         for text in spec.get("console", []):
             self._handlers["console"](_Msg("error", text))
         self._handlers["console"](_Msg("log", "info only"))
+        self._handlers["console"](_Msg("error", "404", "https://pages.invalid/favicon.ico"))
         for text in spec.get("page_errors", []):
             self._handlers["pageerror"](RuntimeError(text))
         if spec.get("request_failed"):

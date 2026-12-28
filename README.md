@@ -115,7 +115,7 @@ flowchart LR
 | Kernel backlog | Set similarity and plane geometry kernels merged in [#136](https://github.com/GBOGEB/gg_MATH/pull/136); matrix conditioning and graph–Matérn GP followed in [#155](https://github.com/GBOGEB/gg_MATH/pull/155) and [#157](https://github.com/GBOGEB/gg_MATH/pull/157) | Track new work in the live issues and pull-request queues |
 | Depth programme | Method library merged ([#134](https://github.com/GBOGEB/gg_MATH/pull/134)); follow-ups in [#110](https://github.com/GBOGEB/gg_MATH/issues/110), [#133](https://github.com/GBOGEB/gg_MATH/issues/133) | Review committed to `research/`, depth items filed |
 | `main` protection | Rulesets: PR required, Copilot review, code scanning and code quality; required checks *Exact-head release gate*, *first-kernel*, *signal-stack*, *deterministic-w011*, *monte-carlo-reference* | — |
-| Workflow estate | 47 workflow files at this snapshot | Each entrypoint accounted for in the proof census |
+| Workflow estate | 48 workflow files at this snapshot | Each entrypoint accounted for in the proof census |
 
 ## 7. Run it locally
 

@@ -173,6 +173,8 @@ def browser_qa(base: str, query: str, out_dir: Path) -> tuple[list[dict], list[s
                         problems.append(f"{len(failed)} failed requests")
                     if rel in PLOTLY_PRODUCTS and plots == 0:
                         problems.append("no Plotly graph rendered")
+                    if overflow:
+                        problems.append("wider than the screen")
                     row["status"] = "FAIL" if problems else "PASS"
                     if problems:
                         errors.append(f"browser {viewport_name} {rel or '/'}: " + ", ".join(problems))

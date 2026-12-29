@@ -91,6 +91,7 @@ class _Page:
             self._handlers["requestfailed"](_Req())
         self._handlers["response"](_Resp(404, "https://pages.invalid/gg/favicon.ico"))
         self._handlers["response"](_Resp(200, "https://pages.invalid/gg/ok"))
+        self._overflow = spec.get("overflow", False)
         self.frames = [_Frame(spec.get("plots", 0))]
         status = spec.get("status", 200)
         return None if status is None else _Resp(status, url)
@@ -99,7 +100,7 @@ class _Page:
         pass
 
     def evaluate(self, expression):
-        return False
+        return self._overflow
 
     def screenshot(self, path, full_page):
         Path(path).write_bytes(b"png")
@@ -161,6 +162,8 @@ def test_browser_qa_reports_each_problem_class(tmp_path, monkeypatch):
             return {"status": 500, "console": ["boom"], "page_errors": ["TypeError"], "request_failed": True}
         if rel == "qa/":
             return {"status": None}
+        if rel == "methods/":
+            return {"overflow": True}
         return {"plots": 0}
 
     _install_stub_playwright(monkeypatch, script)
@@ -168,6 +171,7 @@ def test_browser_qa_reports_each_problem_class(tmp_path, monkeypatch):
     text = "\n".join(errors)
     assert "browser desktop status/: HTTP 500, 1 console errors, 1 page errors, 1 failed requests" in text
     assert "browser mobile qa/: HTTP 0" in text
+    assert "browser mobile methods/: wider than the screen" in text
     assert f"browser desktop {rp.PLOTLY_PRODUCTS[0]}: no Plotly graph rendered" in text
     home = next(r for r in rows if r["path"] == "/" and r["viewport"] == "mobile")
     assert home["status"] == "PASS"

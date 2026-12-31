@@ -236,6 +236,9 @@ excluded:
   - workflow: branch-hygiene.yml
     target: scripts/branch_hygiene_delete.py
     reason: MUTATING_GOVERNANCE_ACTION -- deletes remote branches; never part of a release gate.
+  - workflow: open-bot-pr.yml
+    target: scripts/open_bot_pr.py
+    reason: MUTATING_GOVERNANCE_ACTION -- opens one draft pull request; never part of a release gate.
   - workflow: g3p-convergence-math.yml
     target: tests/qa_convergence_html.py
     reason: BROWSER_RUNTIME -- needs Playwright/Chromium, outside the canonical runtime; deployed-site browser QA runs in release/readback_pages.py.

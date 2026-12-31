@@ -1,0 +1,70 @@
+name: Open PR as bot
+
+# Opens ONE draft pull request as github-actions[bot] for a branch that is already pushed, so the
+# owner can review and approve agent work (GitHub refuses an author's approval of their own PR).
+# It never pushes, approves, merges, comments or closes. Contract: scripts/open_bot_pr.py.
+# The contract tests run in the release gate, with the rest of tests/.
+# Checks on the new PR wait until someone with write access selects "Approve workflows to run".
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to propose (already pushed to this repository)
+        required: true
+        type: string
+      expected_head_sha:
+        description: Full 40-character commit SHA at the tip of that branch
+        required: true
+        type: string
+      title:
+        description: PR title, one line
+        required: true
+        type: string
+      body:
+        description: PR description
+        required: true
+        type: string
+      agent:
+        description: Agent that wrote the change
+        required: true
+        type: choice
+        options: [claude, codex, copilot, gemini]
+      task:
+        description: "Issue or PR this work belongs to, such as #109 or OWNER/REPO#109"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-bot-pr-${{ github.event.inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  open:
+    name: Open one draft PR
+    # Only the reviewed copy on the default branch may hold the write permission.
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version-file: .python-version
+      - name: Open the draft PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BRANCH: ${{ inputs.branch }}
+          PR_HEAD_SHA: ${{ inputs.expected_head_sha }}
+          PR_TITLE: ${{ inputs.title }}
+          PR_BODY: ${{ inputs.body }}
+          PR_AGENT: ${{ inputs.agent }}
+          PR_TASK: ${{ inputs.task }}
+        run: python scripts/open_bot_pr.py

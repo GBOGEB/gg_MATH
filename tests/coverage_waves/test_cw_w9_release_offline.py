@@ -142,8 +142,8 @@ def test_read_canonical_version_and_changelog_license(tmp_path):
 
 def _resolve(**overrides):
     kwargs = dict(mode="release", canonical_version="1.4.0", requested_version="1.4.0", ref=ri.RELEASE_REF,
-                  source_sha=SHA, existing_tags=["v1.3.0", "not-a-version", "vX"], changelog_ready=True,
-                  license_name="LICENSE")
+                  source_sha=SHA, existing_tags=["v1.3.0", "v1.4.0", "not-a-version", "vX"],
+                  changelog_ready=True, license_name="LICENSE", rollback="v1.3.0", rollback_precedes=True)
     kwargs.update(overrides)
     return ri.resolve_identity(**kwargs)
 
@@ -151,7 +151,8 @@ def _resolve(**overrides):
 def test_resolve_identity_release_stable_and_prerelease():
     stable = _resolve()
     assert stable["tag"] == "v1.4.0" and stable["channel"] == "stable" and stable["create_release"] is True
-    pre = _resolve(canonical_version="1.4.0-rc.1", requested_version="1.4.0-rc.1")
+    pre = _resolve(canonical_version="1.4.0-rc.1", requested_version="1.4.0-rc.1",
+                   existing_tags=["v1.3.0", "v1.4.0-rc.1"])
     assert pre["channel"] == "prerelease" and pre["prerelease"] is True
 
 
@@ -179,11 +180,11 @@ def test_resolve_identity_hard_guards(overrides, message):
 
 def test_resolve_identity_collects_all_release_preconditions():
     with pytest.raises(ri.IdentityError) as exc:
-        _resolve(requested_version="1.4.1", ref="refs/heads/dev", existing_tags=["v1.4.0", "v2.0.0"],
-                 changelog_ready=False, license_name=None)
+        _resolve(requested_version="1.4.1", ref="refs/heads/dev", existing_tags=["v2.0.0"],
+                 changelog_ready=False, license_name=None, rollback=None)
     text = str(exc.value)
-    for fragment in ("does not repeat", "cut from refs/heads/main", "tag v1.4.0 already exists",
-                     "not newer than existing tag v2.0.0", "no '## [1.4.0]' section", "no license file"):
+    for fragment in ("does not repeat", "cut from refs/heads/main", "tag v1.4.0 does not exist",
+                     "not newer than existing tag v2.0.0", "no '## [1.4.0]' section", "no license file", "no 'Rollback: <tag>' line"):
         assert fragment in text
 
 

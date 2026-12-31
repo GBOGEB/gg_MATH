@@ -11,6 +11,11 @@ First repository/source point release with a hosted evidence site (release
 products A + B in the README; not an installable Python package), licensed
 under the Apache License 2.0 (`LICENSE`).
 
+The release tag is signed by the owner. To undo this release, redeploy the commit
+of the tag below.
+
+Rollback: pages-baseline-20261229
+
 ### Mathematical provider
 
 - Coverage and negative-control proof (`release/coverage_proof.py`): enforces 90%

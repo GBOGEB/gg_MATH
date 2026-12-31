@@ -40,8 +40,11 @@ def test_semver_precedence_matches_spec_example():
 
 def _identity(**overrides):
     args = dict(mode="release", canonical_version="0.1.0", requested_version="0.1.0", ref="refs/heads/main",
-                source_sha=SHA, existing_tags=[], changelog_ready=True, license_name="LICENSE")
+                source_sha=SHA, existing_tags=None, changelog_ready=True, license_name="LICENSE",
+                rollback="baseline-1", rollback_precedes=True)
     args.update(overrides)
+    if args["existing_tags"] is None:
+        args["existing_tags"] = ["baseline-1", f"v{args['canonical_version']}"]
     return ri.resolve_identity(**args)
 
 
@@ -69,8 +72,12 @@ def test_release_identity_and_prerelease_channel():
         ({"requested_version": "0.1.1"}, "does not repeat"),
         ({"requested_version": ""}, "does not repeat"),
         ({"ref": "refs/heads/feature"}, "refs/heads/main only"),
-        ({"existing_tags": ["v0.1.0"]}, "already exists"),
-        ({"existing_tags": ["v0.2.0", "archive/release/x"]}, "not newer"),
+        ({"existing_tags": ["baseline-1"]}, "owner signs and pushes it first"),
+        ({"existing_tags": ["v0.1.0", "v0.2.0", "baseline-1"]}, "not newer than existing tag v0.2.0"),
+        ({"rollback": None}, "no 'Rollback: <tag>' line"),
+        ({"rollback": "gone"}, "not another existing tag"),
+        ({"rollback": "v0.1.0"}, "not another existing tag"),
+        ({"rollback_precedes": False}, "not an older commit"),
         ({"changelog_ready": False}, "CHANGELOG.md"),
         ({"license_name": None}, "no license file"),
     ],

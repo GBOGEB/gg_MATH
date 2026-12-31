@@ -1,13 +1,14 @@
 name: Release Infrastructure v1
 
 # One exact-SHA path from source to a declared point release:
-#   gate -> Pages deploy -> deployed readback/browser QA -> exact-SHA tag
+#   owner-signed tag -> gate -> Pages deploy -> deployed readback/browser QA
 #   -> GitHub Release -> release readback -> RELEASE_DEPLOYED receipt.
 # pull_request / push only verify. Publication is a manual dispatch on main:
 #   mode=pages   deploy + read back the dev identity (rehearsal; no tag)
-#   mode=release deploy + read back release/VERSION, then tag and release.
-# The tag is created by this workflow after Pages readback passes; pushing a
-# v* tag by hand publishes nothing (and makes the release run refuse).
+#   mode=release deploy + read back release/VERSION, then publish the release.
+# The owner signs v<VERSION> on the exact commit and pushes it before mode=release.
+# This workflow verifies that tag and never creates or moves one; pushing the tag
+# publishes nothing by itself.
 
 on:
   pull_request:
@@ -17,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: verify (no publication), pages (Pages rehearsal), release (Pages + tag + GitHub Release)
+        description: verify (no publication), pages (Pages rehearsal), release (Pages + GitHub Release for the owner-signed tag)
         required: true
         type: choice
         options: [verify, pages, release]
@@ -90,6 +91,14 @@ jobs:
             --ref "$GITHUB_REF" \
             --source-sha "$EXPECTED_SHA" \
             --github-output "$GITHUB_OUTPUT"
+
+      - name: Verify the owner-signed release tag
+        if: steps.identity.outputs.create_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.identity.outputs.tag }}
+          SOURCE_SHA: ${{ steps.identity.outputs.source_sha }}
+        run: bash release/check_owner_tag.sh
 
       - name: Runtime census against the lock (R1)
         run: python release/runtime_census.py --out release/runtime-census.json
@@ -421,7 +430,7 @@ jobs:
             -f release_run_id="$GITHUB_RUN_ID"
 
   github-release:
-    name: Tag exact SHA, publish and read back GitHub Release
+    name: Publish and read back GitHub Release for the signed tag
     needs: [release-gate, deploy-pages, pages-readback]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.release-gate.outputs.create_release == 'true'
     runs-on: ubuntu-latest
@@ -464,14 +473,8 @@ jobs:
           name: gg-math-pages-readback-${{ needs.release-gate.outputs.source_sha }}
           path: readback
 
-      - name: Re-assert the tag is still free
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null; then
-            echo "tag $RELEASE_TAG already exists; refusing to move or reuse it" >&2
-            exit 1
-          fi
+      - name: Re-check the owner-signed tag
+        run: bash release/check_owner_tag.sh
 
       - name: Package release assets and notes
         run: |
@@ -482,21 +485,6 @@ jobs:
             --pages-url "$PAGES_URL" \
             --out-dir dist \
             --notes-out release-notes.md
-
-      - name: Create annotated tag at the exact admitted SHA
-        shell: bash
-        run: |
-          set -euo pipefail
-          manifest_sha="$(sha256sum evidence/site/release-manifest.json | cut -d' ' -f1)"
-          tag_object="$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
-            -f tag="$RELEASE_TAG" -f object="$SOURCE_SHA" -f type=commit \
-            -f message="gg_MATH $RELEASE_VERSION
-          source $SOURCE_SHA
-          release-manifest.json sha256 $manifest_sha
-          gate ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            --jq .sha)"
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$tag_object" >/dev/null
-          echo "tagged $RELEASE_TAG -> $SOURCE_SHA (tag object $tag_object)"
 
       - name: Create GitHub Release from the exact tag
         shell: bash

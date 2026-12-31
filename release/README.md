@@ -18,7 +18,7 @@ Release scope for `0.1.0`: **source point release + hosted evidence site** (READ
 | R5 Pages | `build_release.py`, `validate_release.py`, `readback_pages.py --browser` against the deployed URL |
 | R6 Provenance | `release-manifest.json` + `SHA256SUMS` bind every file, the runtime and the proof census to the SHA |
 | R7 Governance | `authority_transfer: false`, `formal_credit_delta: 0` enforced on every published receipt |
-| R8 Release | `package_release.py` + annotated tag at the exact SHA + `gh release create --verify-tag` |
+| R8 Release | owner-signed tag at the exact SHA, checked by `owner_tag.py`; `package_release.py` + `gh release create --verify-tag` |
 | R9 Readback | `readback_release.py`: tag → SHA, assets byte-exact, bundle re-validated, live Pages manifest unchanged |
 
 The workflow (`.github/workflows/release-infrastructure-v1.yml`) runs in three modes:
@@ -27,9 +27,14 @@ The workflow (`.github/workflows/release-infrastructure-v1.yml`) runs in three m
 |---|---|---|
 | `verify` | pull request, push to `main`, manual | nothing; identity `<VERSION>-dev+sha.<sha12>` |
 | `pages` | manual dispatch on `main` | Pages under the dev identity, then deployed readback (rehearsal; no tag) |
-| `release` | manual dispatch on `main` with `release_version` = `release/VERSION` | Pages under `<VERSION>` → readback → tag `v<VERSION>` → GitHub Release → release readback |
+| `release` | manual dispatch on `main` with `release_version` = `release/VERSION` | Pages under `<VERSION>` → readback → GitHub Release for the owner-signed tag `v<VERSION>` → release readback |
 
-`release` refuses unless the requested version repeats `release/VERSION`, the run is on `main`, the tag does not exist and is newer than every `v*` tag, `CHANGELOG.md` has a `## [<VERSION>]` section and a licence file exists. The tag is created by the workflow after the Pages readback passes, so a failed QA leaves no tag. Pushing a `v*` tag by hand publishes nothing.
+`release` refuses unless the requested version repeats `release/VERSION`, the run is on `main`, `CHANGELOG.md` has a `## [<VERSION>]` section and a licence file exists. It also needs two tags:
+
+- **`v<VERSION>`, signed by the owner** on the exact commit, newer than every other `v*` tag, with a signature GitHub verifies and the owner's GitHub noreply address as tagger. The workflow checks it before the build and again before publishing. It never creates, moves or deletes a tag.
+- **A rollback tag**, named by a `Rollback: <tag>` line in that `CHANGELOG.md` section. It must exist and be an older commit in the same history.
+
+Pushing a `v*` tag publishes nothing by itself. If the run fails after the tag was pushed, fix the cause and run it again on the same commit. If the fix needs a new commit, do not move the tag: raise `release/VERSION`.
 
 After a successful `pages` or `release` readback, the workflow starts `hosted-artifact-qa.yml` for the same commit. That run is the JADE H11 evidence: it exists only for commits that were deployed. If `main` has moved on, it is not started; deploy the new head instead.
 
@@ -39,12 +44,13 @@ A point release is **deployed** only when `release-readback.json` (attached to t
 
 1. Licence: Apache-2.0 in `LICENSE`, chosen by the owner on 2026-10-23. The release run checks that one of `LICENSE`, `LICENSE.md`, `LICENSE.txt` or `COPYING` exists; it never infers a licence.
 2. Enable GitHub Pages: Settings → Pages → Source: **GitHub Actions**. The `github-pages` environment then allows deployments from `main`.
-3. If a ruleset protects tags, allow `github-actions[bot]` to create `v*` tags.
+3. Register a signing key with GitHub and tag with your GitHub noreply address. The workflow needs no permission to create tags.
 
 ## Cutting a release
 
 ```bash
 gh workflow run release-infrastructure-v1.yml --ref main -f mode=pages
+git tag -s v0.1.0 <main commit> -m "gg_MATH 0.1.0" && git push origin v0.1.0
 gh workflow run release-infrastructure-v1.yml --ref main -f mode=release -f release_version=0.1.0
 ```
 

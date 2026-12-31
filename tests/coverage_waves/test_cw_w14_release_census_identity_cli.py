@@ -123,11 +123,15 @@ def test_identity_main_verify_writes_github_output(tmp_path, monkeypatch, capsys
 def test_identity_main_release_success_and_failure(tmp_path, monkeypatch, capsys):
     root = _identity_repo(tmp_path / "ok")
     monkeypatch.setattr(ri, "ROOT", root)
-    monkeypatch.setattr(ri, "git_tags", lambda _root: ["v1.1.0"])
+    (root / "CHANGELOG.md").write_text("## [1.2.0]\n\nRollback: v1.1.0\n", encoding="utf-8")
+    monkeypatch.setattr(ri, "git_tags", lambda _root: ["v1.1.0", "v1.2.0"])
+    seen = []
+    monkeypatch.setattr(ri, "precedes", lambda *args: seen.append(args) or True)
     monkeypatch.setattr(sys, "argv", ["ri", "--mode", "release", "--requested-version", " 1.2.0 ",
                                       "--ref", ri.RELEASE_REF, "--source-sha", SHA])
     ri.main()
     assert "tag=v1.2.0" in capsys.readouterr().out.splitlines()
+    assert seen == [(root, "v1.1.0", SHA)]
     bad = _identity_repo(tmp_path / "bad", changelog=False, licence=False)
     monkeypatch.setattr(ri, "ROOT", bad)
     with pytest.raises(SystemExit, match="FAIL_RELEASE_IDENTITY") as exc:

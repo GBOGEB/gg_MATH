@@ -27,3 +27,26 @@ also works: `git push origin archive/<branch>:refs/heads/<branch>`).
 
 Run `W4_ARCHIVE_NEVER_LANDED` only after its branches are reviewed for
 unlanded fixes.
+
+## W15 census, 2027-01-01
+
+Every live branch was classified against `main` 806c75f5.
+
+| List | Mode | Branches |
+| --- | --- | --- |
+| `W15_DELETE_MERGED_20270101.tsv` | delete | 86 |
+| `W15_ARCHIVE_EVOLVED_20270101.tsv` | archive | 19 |
+
+- Delete: every commit is on `main`, or a PR merged into `main` has this exact head.
+- Archive: the branch's PR was closed, or the branch moved after its merge. Every file it
+  touched still exists on `main`, or its content does. Differing edits stay on the archive tag.
+
+Not listed:
+
+- 2 branches with a commit in the last 7 days.
+- 5 branches that need a review first. Two are the `W4_ARCHIVE_NEVER_LANDED_20261011.tsv` rows. Two
+  (`research/n21-...` and `research/n34-...`) hold the K2 stress test that #160 merged into the N21
+  branch after #154 had already merged, so it never reached `main`. The fifth is
+  `code-purple/jade-focus-math-release-mpl-20261019`.
+
+A dry run on 2027-01-01 found every row eligible (86/86 and 19/19 lossless).
